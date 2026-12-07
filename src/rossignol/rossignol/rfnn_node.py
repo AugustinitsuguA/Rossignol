@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 # Nœud ROS2 : RFNN pour l'évitement d'obstacles (poids fixes)
 #
-# Entrée  : /rfnn/inputs  (std_msgs/Float32MultiArray) = [d_g, d_o, theta_g, theta_o]
-#           distances en m (unités réelles), angles en rad dans le repère robot
-#           -> si aucun obstacle détecté : d_o = inf (ou NaN, ou >= do_max) et theta_o quelconque
+# Entrée  : position_filtree (std_msgs/Float32MultiArray) = [x, y, th, ox, oy, r]
+#           pose du robot (m, rad) dans le repère monde + obstacle circulaire (centre, rayon)
+#           -> si aucun obstacle : ox/oy/r = NaN (ou r < 0)
+#           Le but (goal_x, goal_y) est passé en paramètre ROS.
+#           d_g, d_o, theta_g, theta_o (repère robot) sont calculés dans on_inputs.
 # Sorties : /rfnn/cmd_left   (std_msgs/Float32)  vitesse roue gauche [m/s]
 #           /rfnn/cmd_right  (std_msgs/Float32)  vitesse roue droite [m/s]
 #           /rfnn/goal_reached (std_msgs/Bool)
 
+import math
 import numpy as np
 import rclpy
 from rclpy.node import Node
@@ -50,6 +53,11 @@ RULES = np.array([[(n >> 3) & 1, (n >> 2) & 1, (n >> 1) & 1, n & 1] for n in ran
 #endregion
 
 
+def wrap(angle):
+    """Ramène un angle dans [-pi, pi]."""
+    return math.atan2(math.sin(angle), math.cos(angle))
+
+
 def rfnn(s, a, alpha=2.4, beta=4.0):
     """Renvoie v = [v_droite, v_gauche] (sortie brute du RFNN), f, phi."""
     s = np.asarray(s, dtype=float)
@@ -79,6 +87,8 @@ class RFNNNode(Node):
         self.declare_parameter("beta", 4.0)
         self.declare_parameter("stop_dist", 0.13)    # m, distance d'arrivée (unités réelles)
         self.declare_parameter("timeout", 0.5)       # s, arrêt si plus d'entrées reçues
+        self.declare_parameter("goal_x", 0.0)        # m, position du but (repère monde)
+        self.declare_parameter("goal_y", 0.0)        # m, position du but (repère monde)
 
         name = self.get_parameter("weights").value
         if name not in WEIGHTS:
@@ -93,9 +103,11 @@ class RFNNNode(Node):
         self.beta = float(self.get_parameter("beta").value)
         self.stop_dist = float(self.get_parameter("stop_dist").value)
         self.timeout = float(self.get_parameter("timeout").value)
+        self.goal_x = float(self.get_parameter("goal_x").value)
+        self.goal_y = float(self.get_parameter("goal_y").value)
         self.do_max = C[1, 1] / self.k   # seuil de détection en unités réelles
 
-        self.sub = self.create_subscription(Float32MultiArray, "rfnn/inputs", self.on_inputs, 10)
+        self.sub_pos_filtre = self.create_subscription(Float32MultiArray, "entree_cmd", self.on_inputs, 10)
         self.pub_left = self.create_publisher(Float32, "rfnn/cmd_left", 10)
         self.pub_right = self.create_publisher(Float32, "rfnn/cmd_right", 10)
         self.pub_goal = self.create_publisher(Bool, "rfnn/goal_reached", 10)
@@ -106,7 +118,7 @@ class RFNNNode(Node):
 
         self.get_logger().info(
             f"RFNN prêt (poids {name}, k={self.k}, v=[{self.vmin}, {self.vmax}] m/s, "
-            f"do_max={self.do_max:.3f} m)")
+            f"do_max={self.do_max:.3f} m, but=({self.goal_x}, {self.goal_y}))")
 
     def compute(self, dg, do, thg, tho):
         """Calcule (vL, vR, arrivé) à partir des entrées en unités réelles."""
@@ -125,13 +137,31 @@ class RFNNNode(Node):
         return vL, vR, False
 
     def on_inputs(self, msg):
-        if len(msg.data) != 4:
-            self.get_logger().warn(f"Entrée de taille {len(msg.data)} au lieu de 4 ignorée")
+        if len(msg.data) != 6:
+            self.get_logger().warn(f"Entrée de taille {len(msg.data)} au lieu de 6 ignorée")
             return
-        dg, do, thg, tho = (float(x) for x in msg.data)
-        if not all(np.isfinite([dg, thg, tho])):
-            self.get_logger().warn("Entrée non finie (d_g ou angles) ignorée")
+        x, y, th, ox, oy, r = (float(v) for v in msg.data)
+        if not all(np.isfinite([x, y, th])):
+            self.get_logger().warn("Pose non finie ignorée")
             return
+
+        # But : distance et angle dans le repère robot
+        dxg, dyg = self.goal_x - x, self.goal_y - y
+        dg = math.hypot(dxg, dyg)
+        thg = wrap(math.atan2(dyg, dxg) - th)
+        # Le RFNN est défini pour theta dans [-pi/2, pi/2] : si le but est derrière,
+        # on sature (le robot tourne au maximum du bon côté)
+        thg = float(np.clip(thg, -math.pi / 2, math.pi / 2))
+
+        # Obstacle : distance au bord et angle dans le repère robot
+        if all(np.isfinite([ox, oy, r])) and r >= 0.0:
+            dxo, dyo = ox - x, oy - y
+            do = math.hypot(dxo, dyo) - r          # négatif si collision -> borné à 0 dans compute()
+            tho = wrap(math.atan2(dyo, dxo) - th)
+            if abs(tho) > math.pi / 2:             # obstacle derrière le robot -> ignoré
+                do, tho = math.inf, 0.0
+        else:
+            do, tho = math.inf, 0.0
 
         self.last_rx = self.get_clock().now()
         vL, vR, arrived = self.compute(dg, do, thg, tho)
