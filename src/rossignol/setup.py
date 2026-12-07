@@ -32,6 +32,7 @@ setup(
             'calibration = rossignol.calibration:main',
             'commande_test = rossignol.commande_test:main',
             'record = rossignol.record:main',
+            'rfnn_node = rossignol.rfnn_node:main',
         ],
     },
 )

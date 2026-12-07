@@ -81,14 +81,14 @@ class RFNNNode(Node):
         self.declare_parameter("weights", "A3")      # A0, A1, A2 ou A3
         self.declare_parameter("k", 10.0)             # facteur d'échelle réel -> virtuel
         self.declare_parameter("vmin", 0.04)         # m/s
-        self.declare_parameter("vmax", 0.15)         # m/s
+        self.declare_parameter("vmax", 0.5)         # m/s
         self.declare_parameter("v_ref", 0.38)        # sortie max du RFNN (normalisation)
         self.declare_parameter("alpha", 2.4)
         self.declare_parameter("beta", 4.0)
         self.declare_parameter("stop_dist", 0.13)    # m, distance d'arrivée (unités réelles)
         self.declare_parameter("timeout", 0.5)       # s, arrêt si plus d'entrées reçues
-        self.declare_parameter("goal_x", 0.0)        # m, position du but (repère monde)
-        self.declare_parameter("goal_y", 0.0)        # m, position du but (repère monde)
+        self.declare_parameter("goal_x", -0.5)        # m, position du but (repère monde)
+        self.declare_parameter("goal_y", 1.3)        # m, position du but (repère monde)
 
         name = self.get_parameter("weights").value
         if name not in WEIGHTS:
@@ -125,8 +125,7 @@ class RFNNNode(Node):
         if dg < self.stop_dist:
             return 0.0, 0.0, True
 
-        # Aucun obstacle détecté -> seuil et angle 0 (comme dans la simu)
-        if not np.isfinite(do) or do >= self.do_max:
+        if not math.isfinite(do) or do >= self.do_max:
             do, tho = self.do_max, 0.0
         do = max(do, 0.0)
 
@@ -192,6 +191,7 @@ def main(args=None):
         # Arrêt des moteurs à la fermeture
         try:
             node.publish(0.0, 0.0)
+            print("Arrêt des moteurs")
         except Exception:
             pass
         node.destroy_node()
