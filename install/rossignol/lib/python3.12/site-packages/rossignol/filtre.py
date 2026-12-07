@@ -27,6 +27,7 @@ class Filtre(Node) :
         self.pub_pos_cmd = self.create_publisher(Pose2D, 'position_commande', 10)
         self.sub_pos = self.create_subscription(Pose2D, 'position_arUco_plan', self.cb_position, 10)
         self.sub_cmd = self.create_subscription(String, 'commande_roue', self.Kalman, 10)
+        self.pub_cmd = self.create_publisher(String, 'entree_cmd', 10)
 
     """   
     def moyenne(self, msg) :
@@ -168,7 +169,10 @@ class Filtre(Node) :
         pose_msg.y = float(self.X[1])
         pose_msg.theta = float(self.X[2])
         self.publisher.publish(pose_msg)
-        
+
+        pose_msg_cmd = String()
+        pose_msg_cmd.data = f"{pose_msg.x},{pose_msg.y},{pose_msg.theta},{"0"},{"1.8"},{"0.3"}"
+        self.pub_cmd.publish(pose_msg_cmd)
 
 
 
