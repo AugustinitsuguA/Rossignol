@@ -131,7 +131,8 @@ class Points_img(Node) :
         cv2.circle(frame, (r3.plan_2_im().xim, r3.plan_2_im().yim), 10, (0, 255, 0), -1)
         cv2.circle(frame, (r4.plan_2_im().xim, r4.plan_2_im().yim), 10, (0, 255, 0), -1)
 
-        cv2.circle(frame, (x_filtre_im, y_filtre_im), 10, (0, 255, 0), -1)
+        if x_filtre_im is not None and y_filtre_im is not None:
+            cv2.circle(frame, (x_filtre_im, y_filtre_im), 10, (0, 255, 0), -1)
 
         cv2.line(frame, (0, int(y0)), (1200, int(y0)), (100, 100, 255), 2)
 

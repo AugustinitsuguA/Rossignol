@@ -29,6 +29,12 @@ def generate_launch_description():
             executable='record',
             output='screen',
         ),
+
+        Node(
+            package='rossignol',
+            executable='rfnn_node',
+            output='screen',
+        ),
         Node(
             package='rossignol',
             executable='calibration',

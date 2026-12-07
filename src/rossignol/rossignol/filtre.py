@@ -4,6 +4,7 @@ import numpy as np
 from rclpy.node import Node
 from std_msgs.msg import String
 from geometry_msgs.msg import Pose2D
+from std_msgs.msg import Float32, Float32MultiArray
 
 d = 0.1
 global z
@@ -27,7 +28,7 @@ class Filtre(Node) :
         self.pub_pos_cmd = self.create_publisher(Pose2D, 'position_commande', 10)
         self.sub_pos = self.create_subscription(Pose2D, 'position_arUco_plan', self.cb_position, 10)
         self.sub_cmd = self.create_subscription(String, 'commande_roue', self.Kalman, 10)
-        self.pub_cmd = self.create_publisher(String, 'entree_cmd', 10)
+        self.pub_cmd = self.create_publisher(Float32MultiArray, 'entree_cmd', 10)
 
     """   
     def moyenne(self, msg) :
@@ -96,8 +97,8 @@ class Filtre(Node) :
     def Kalman (self, msg) :
         # avec les commandes des roues on obtient la vitesse linéaire et la vitesse angulaire
         out = msg.data.split(",")
-        vg = float(out[0])
-        vd = float(out[1])
+        vg = float(out[0])*0.008
+        vd = float(out[1])*0.008
         v = (vg+vd)/2
         w = (vd-vg)/d
 
@@ -170,8 +171,8 @@ class Filtre(Node) :
         pose_msg.theta = float(self.X[2])
         self.publisher.publish(pose_msg)
 
-        pose_msg_cmd = String()
-        pose_msg_cmd.data = f"{pose_msg.x},{pose_msg.y},{pose_msg.theta},{"0"},{"1.8"},{"0.3"}"
+        pose_msg_cmd = Float32MultiArray()
+        pose_msg_cmd.data = [pose_msg.x, pose_msg.y, pose_msg.theta, 0.0, 1.8, 0.3]
         self.pub_cmd.publish(pose_msg_cmd)
 
 
