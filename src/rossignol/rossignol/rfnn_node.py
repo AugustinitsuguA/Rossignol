@@ -79,7 +79,7 @@ class RFNNNode(Node):
 
         # Paramètres ROS (modifiables avec --ros-args -p nom:=valeur)
         self.declare_parameter("weights", "A3")      # A0, A1, A2 ou A3
-        self.declare_parameter("k", 6.0)             # facteur d'échelle réel -> virtuel
+        self.declare_parameter("k", 10.0)             # facteur d'échelle réel -> virtuel
         self.declare_parameter("vmin", 0.04)         # m/s
         self.declare_parameter("vmax", 0.15)         # m/s
         self.declare_parameter("v_ref", 0.38)        # sortie max du RFNN (normalisation)
