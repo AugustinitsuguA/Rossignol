@@ -1,5 +1,6 @@
 import rclpy
 import cv2
+import math
 import time
 from rclpy.node import Node
 from std_msgs.msg import String
@@ -11,6 +12,9 @@ global y_filtre_im
 
 x_filtre_im = None
 y_filtre_im = None
+x_filtre = None
+y_filtre = None
+P_filtre = None
 
 global i
 i = 0
@@ -96,13 +100,58 @@ class Points_img(Node) :
         super().__init__('points_img')
         self.publisher = self.create_publisher(String, 'position_arUco_img', 10)
         self.subscription = self.create_subscription(String, 'calibration', self.calib_cb, 10)
-        self.sub_filtre = self.create_subscription(Pose2D, 'position_filtree', self.get_filtre, 10)
+        self.sub_filtre = self.create_subscription(Pose2D, 'filtre/position_filtree', self.get_filtre, 10)
+        self.sub_P_filtre = self.create_subscription(String, 'filtre/P_filtre', self.get_P_filtre, 10)
+
+    def get_P_filtre(self, msg) :
+        global P_filtre
+        P_filtre = [float(value) for value in msg.data.split(",")]
+        
 
     def get_filtre(self, msg) :
-        global x_filtre_im, y_filtre_im
+        global x_filtre, y_filtre, x_filtre_im, y_filtre_im
+        x_filtre = msg.x
+        y_filtre = msg.y
         point_im_filtre = Point_plan(msg.y, msg.x).plan_2_im()
         x_filtre_im = point_im_filtre.xim
         y_filtre_im = point_im_filtre.yim
+
+    def dessiner_ellipse_filtre(self, frame) :
+        if x_filtre_im is None or y_filtre_im is None or P_filtre is None:
+            return
+
+        sigma_xx, sigma_xy, sigma_yy = P_filtre
+        jacobian_xx = f / y_filtre
+        jacobian_xy = -f * x_filtre / (y_filtre * y_filtre)
+        jacobian_yy = -K / (y_filtre * y_filtre)
+
+        covariance_xx = (
+            jacobian_xx * jacobian_xx * sigma_xx
+            + 2 * jacobian_xx * jacobian_xy * sigma_xy
+            + jacobian_xy * jacobian_xy * sigma_yy
+        )
+        covariance_xy = jacobian_yy * (
+            jacobian_xx * sigma_xy + jacobian_xy * sigma_yy
+        )
+        covariance_yy = jacobian_yy * jacobian_yy * sigma_yy
+
+        half_trace = (covariance_xx + covariance_yy) / 2
+        half_difference = (covariance_xx - covariance_yy) / 2
+        radius = (half_difference * half_difference + covariance_xy * covariance_xy) ** 0.5
+        major_axis = max(0.0, half_trace + radius) ** 0.5
+        minor_axis = max(0.0, half_trace - radius) ** 0.5
+        angle = 0.5 * math.atan2(2 * covariance_xy, covariance_xx - covariance_yy)
+
+        cv2.ellipse(
+            frame,
+            (x_filtre_im, y_filtre_im),
+            (max(1, round(major_axis)), max(1, round(minor_axis))),
+            math.degrees(angle),
+            0,
+            360,
+            (0, 0, 255),
+            2,
+        )
 
         
     def calib_cb(self, msg) :
@@ -132,6 +181,7 @@ class Points_img(Node) :
         cv2.circle(frame, (r4.plan_2_im().xim, r4.plan_2_im().yim), 10, (0, 255, 0), -1)
 
         if x_filtre_im is not None and y_filtre_im is not None:
+            self.dessiner_ellipse_filtre(frame)
             cv2.circle(frame, (x_filtre_im, y_filtre_im), 10, (0, 255, 0), -1)
 
         cv2.line(frame, (0, int(y0)), (1200, int(y0)), (100, 100, 255), 2)

@@ -20,7 +20,7 @@ class Record(Node) :
         super().__init__('record')
         self.sub_aruco = self.create_subscription(Pose2D, 'position_arUco_plan', self.get_aruco, 10)
         self.sub_cmd = self.create_subscription(Pose2D, 'position_commande', self.get_cmd, 10)
-        self.sub_filtre = self.create_subscription(Pose2D, 'position_filtree', self.get_filtre, 10)
+        self.sub_filtre = self.create_subscription(Pose2D, 'filtre/position_filtree', self.get_filtre, 10)
         self.sub_calib = self.create_subscription(String, 'calibration', self.calib, 10)
 
     def calib(self, msg) :

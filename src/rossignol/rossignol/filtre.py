@@ -24,7 +24,8 @@ class Filtre(Node) :
         
 
         super().__init__('filtre')
-        self.publisher = self.create_publisher(Pose2D, 'position_filtree', 10)
+        self.publisher = self.create_publisher(Pose2D, 'filtre/position_filtree', 10)
+        self.pub_P = self.create_publisher(String, 'filtre/P_filtre', 10)
         self.pub_pos_cmd = self.create_publisher(Pose2D, 'position_commande', 10)
         self.sub_pos = self.create_subscription(Pose2D, 'position_arUco_plan', self.cb_position, 10)
         self.sub_cmd = self.create_subscription(String, 'commande_roue', self.Kalman, 10)
@@ -53,13 +54,13 @@ class Filtre(Node) :
                       [0 , 1 , 0],
                         [0 , 0 , 1]])
         
-        R = np.array([[0.005 , 0 , 0],
-                      [0 , 0.005 , 0],
-                        [0 , 0 , 0.005]])
+        R = np.array([[0.002 , 0 , 0],
+                      [0 , 0.002 , 0],
+                        [0 , 0 , 0.002]])
 
-        Q = np.array([[0.01 , 0 , 0],
-                      [0 , 0.01 , 0],
-                        [0 , 0 , 0.01]])
+        Q = np.array([[0.0001 , 0 , 0],
+                      [0 , 0.0001 , 0],
+                        [0 , 0 , 0.0001]])
 
         # x(k-1)
         xkm1 = self.X[0]
@@ -112,6 +113,10 @@ class Filtre(Node) :
         pose_msg.y = float(self.X[1])
         pose_msg.theta = float(self.X[2])
         self.publisher.publish(pose_msg)
+
+        pub_P_msg = String()
+        pub_P_msg.data = f"{self.P[0, 0]:.10g},{self.P[0, 1]:.10g},{self.P[1, 1]:.10g}"
+        self.pub_P.publish(pub_P_msg)
 
         pose_msg_cmd = Float32MultiArray()
         pose_msg_cmd.data = [pose_msg.x, pose_msg.y, pose_msg.theta, 0.0, 1.8, 0.3]

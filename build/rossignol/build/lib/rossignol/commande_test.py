@@ -6,7 +6,7 @@ from std_msgs.msg import Float32
 import serial, time
 
 
-ser = serial.Serial("/dev/ttyACM0", 115200)        
+# ser = serial.Serial("/dev/ttyACM0", 115200)        
 
 class Commande_test (Node) :
     def __init__ (self) :
@@ -42,7 +42,7 @@ class Commande_test (Node) :
             self.cd = 100
 
         msg.data = f"{int(self.cg)},{int(self.cd)}"
-        ser.write(f"{int(self.cg)},{int(self.cd)}\n".encode())
+        # ser.write(f"{int(self.cg)},{int(self.cd)}\n".encode())
 
         self.publisher.publish(msg)
 
