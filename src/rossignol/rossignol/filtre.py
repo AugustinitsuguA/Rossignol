@@ -30,64 +30,6 @@ class Filtre(Node) :
         self.sub_cmd = self.create_subscription(String, 'commande_roue', self.Kalman, 10)
         self.pub_cmd = self.create_publisher(Float32MultiArray, 'entree_cmd', 10)
 
-    """   
-    def moyenne(self, msg) :
-        # avec les commandes des roues on obtient la vitesse linéaire et la vitesse angulaire
-        out = msg.data.split(",")
-        vg = float(out[0])
-        vd = float(out[1])
-        v = (vg+vd)/2
-        w = (vd-vg)/d
-        
-
-        # fréquence d'envoie des commandes en sortie du réseau de neurones 
-        delta_t = 0.05 
-
-        
-        v = msg.data[0]
-        w = msg.data[1]
-        
-
-        # pose estimée via la caméra
-        x_cam = z[0]
-        y_cam = z[1]
-        theta_cam = z[2]
-
-        # positions calculée via l'odométrie : (aurait pu être un noeud à part)
-        odomT = self.theta + w*delta_t
-        odomX = self.x + v*math.cos(self.theta)*delta_t
-        odomY = self.y + v*math.sin(self.theta)*delta_t
-
-        pose_msg_cmd = Pose2D()
-        pose_msg_cmd.x = odomX
-        pose_msg_cmd.y = odomY
-        pose_msg_cmd.theta = odomT
-        self.pub_pos_cmd.publish(pose_msg_cmd)
-
-
-        # si l aruco n'est pas visible alors z = -1 pour toutes ses composantes
-        # les données de la caméras ne seront pas prises en compte
-        # sinon on calcule les nouvelles coordonées en faisant la moyenne odométrie - vision
-        if (z[0] != -1 and z[1] != -1) :
-            self.theta = (odomT + theta_cam)/2 
-            self.x = (odomX + x_cam)/2
-            self.y = (odomY + y_cam)/2
-
-        else : 
-            self.theta = odomT
-            self.x = odomX
-            self.y = odomY
-
-        
-
- 
-        # publication des coordonnées
-        pose_msg = Pose2D()
-        pose_msg.x = float(self.x)
-        pose_msg.y = float(self.y)
-        pose_msg.theta = float(self.theta)
-        self.publisher.publish(pose_msg)
-    """
 
     def cb_position(self, msg) : 
         # lorsqu'on recoit une position via la caméra
